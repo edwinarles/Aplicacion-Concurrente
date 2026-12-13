@@ -1,0 +1,4 @@
+# Cluster Multi-Paxos (n = 3, tolera 1 caida)
+1     127.0.0.1   9201    java
+2     127.0.0.1   9202    java
+3     127.0.0.1   9203    java

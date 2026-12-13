@@ -1,0 +1,14 @@
+datos/dataset/<Persona>/   Fotos de entrenamiento: una carpeta por persona (jpg, png, pgm, bmp).
+datos/prueba/<Persona>/    Fotos que NO se usan para entrenar (las de validacion). Las camaras
+                           sinteticas del servidor de video las usan para generar escenas.
+
+Persona_01 a Persona_40 provienen de "The Database of Faces" (AT&T Laboratories Cambridge,
+antes ORL), de uso libre con fines academicos, con reconocimiento a AT&T Laboratories Cambridge.
+
+Para agregar a los integrantes del grupo:
+  - cree datos/dataset/<Nombre>/ con 8 o mas fotos de frente, o
+  - use scripts/agregar_persona.(bat|sh) <Nombre> --camara http://IP:8080/video
+Luego reentrene: scripts/entrenamiento.(bat|sh) paralelo --entrenar
+
+Las carpetas datos/nodos (logs replicados e imagenes de cada nodo) y datos/cache-modelo se
+generan al ejecutar el sistema y se pueden borrar para empezar de cero.

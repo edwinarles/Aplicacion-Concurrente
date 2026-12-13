@@ -1,0 +1,5 @@
+# Cluster PBFT / Narwhal (n = 3f+1 = 4, tolera f = 1 nodo bizantino)
+1     127.0.0.1   9101    java
+2     127.0.0.1   9102    java
+3     127.0.0.1   9103    java
+4     127.0.0.1   9104    java

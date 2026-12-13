@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigilante de rostros</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--card2:#1e222b;--borde:#2a2f3a;--txt:#e9ebf1;--sub:#9aa1b0;--acento:#ffbe00;--ok:#2fbf71;--mal:#e5484d;--azul:#4c9bff}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#ffffff;--card2:#f0f2f6;--borde:#dde1e8;--txt:#16181d;--sub:#5d6472;--acento:#b37f00;--ok:#16884d;--mal:#c62f34;--azul:#1f6fd6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,Segoe UI,Roboto,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--borde);padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+h1{font-size:18px;margin:0;font-weight:650}
+.estado{font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+.punto{width:9px;height:9px;border-radius:50%;background:var(--mal);display:inline-block}
+.punto.ok{background:var(--ok)}
+.wrap{padding:16px 20px;max-width:1400px;margin:0 auto}
+.cluster{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.nodo{background:var(--card);border:1px solid var(--borde);border-radius:9px;padding:8px 11px;min-width:150px;font-size:12px;color:var(--sub)}
+.nodo b{color:var(--txt);font-size:13px}
+.nodo.lider{border-color:var(--acento)}
+.nodo.caido{opacity:.55;border-style:dashed}
+.nodo .rol{font-weight:600;color:var(--acento)}
+.hash{font-family:ui-monospace,Consolas,monospace}
+.consenso{font-size:12.5px;margin:-4px 0 14px;color:var(--sub)}
+.consenso .ok{color:var(--ok);font-weight:600}.consenso .mal{color:var(--mal);font-weight:600}
+.barra{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:center}
+input,select,button{font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--borde);border-radius:8px;padding:8px 10px}
+input:focus,select:focus{outline:2px solid var(--azul);outline-offset:1px}
+button{cursor:pointer;background:var(--azul);border-color:var(--azul);color:#fff;font-weight:600}
+button.sec{background:var(--card);color:var(--txt);border-color:var(--borde);font-weight:500}
+.cuenta{color:var(--sub);font-size:12.5px;margin-left:auto}
+form.manual{display:none;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--borde);border-radius:10px;padding:12px;margin-bottom:12px}
+form.manual.abierto{display:flex}
+form.manual input[name=texto]{flex:1 1 280px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--borde);border-radius:10px;overflow:hidden}
+th{text-align:left;font-size:12px;color:var(--sub);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--borde);background:var(--card2)}
+td{padding:9px 12px;border-bottom:1px solid var(--borde);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.nuevo td{animation:brillo 2.2s ease-out}
+@keyframes brillo{from{background:rgba(255,190,0,.22)}to{background:transparent}}
+.caras{display:flex;gap:4px}
+.caras img{width:52px;height:52px;object-fit:cover;border-radius:7px;border:1px solid var(--borde);background:#000}
+.tipo{font-weight:650}
+.tipo span{display:block}
+.desc{color:var(--sub);font-weight:400}
+.miniatura{position:relative;width:86px;height:110px;border-radius:7px;overflow:hidden;cursor:zoom-in;border:1px solid var(--borde);background:#000}
+.miniatura img{width:100%;height:100%;object-fit:contain}
+.fecha{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;padding:2px 8px;border-radius:20px;background:var(--card2);border:1px solid var(--borde);font-size:12px}
+.pos{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+.vacio{padding:30px;text-align:center;color:var(--sub)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal.abierto{display:flex}
+.panel{background:var(--card);border-radius:12px;max-width:960px;width:100%;max-height:94vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 270px}
+.lienzo{position:relative;background:#000;display:flex;align-items:center;justify-content:center}
+.lienzo .marco{position:relative;display:inline-block;max-height:90vh}
+.lienzo img{display:block;max-width:100%;max-height:90vh}
+.caja{position:absolute;border:3px solid var(--acento);border-radius:3px}
+.caja span{position:absolute;left:-3px;top:-24px;background:var(--acento);color:#000;font-weight:700;font-size:12px;padding:2px 6px;border-radius:3px;white-space:nowrap}
+.detalle{padding:16px;font-size:13px}
+.detalle h2{margin:0 0 10px;font-size:17px}
+.detalle dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin:0}
+.detalle dt{color:var(--sub)}
+.detalle .caras img{width:70px;height:70px}
+@media (max-width:760px){
+  body{overflow-x:hidden}
+  header{padding:10px 12px}.wrap{padding:12px}
+  .nodo{flex:1 1 calc(50% - 10px);min-width:0;overflow-wrap:anywhere}
+  .consenso{overflow-wrap:anywhere}
+  table,thead,tbody,tr,td{display:block}thead{display:none}
+  table{background:none;border:0}
+  tr{background:var(--card);border:1px solid var(--borde);border-radius:10px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px}
+  td{border:0;padding:0}
+  td.c-img{grid-column:2;grid-row:2 / span 4}
+  td.c-caras{grid-column:1/-1}
+  .panel{grid-template-columns:1fr}
+  .cuenta{margin-left:0;width:100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vigilante de rostros</h1>
+  <div class="estado"><span class="punto" id="punto"></span><span id="conexion">conectando al cluster...</span></div>
+</header>
+<div class="wrap">
+  <div class="cluster" id="cluster"></div>
+  <div class="consenso" id="consenso"></div>
+  <div class="barra">
+    <input id="buscar" type="search" placeholder="Buscar persona..." aria-label="Buscar persona">
+    <select id="camara" aria-label="Filtrar por camara"><option value="">Todas las camaras</option></select>
+    <button class="sec" id="btnManual" type="button">+ Registro manual</button>
+    <span class="cuenta" id="cuenta"></span>
+  </div>
+  <form class="manual" id="manual">
+    <input name="texto" placeholder="Descripcion del registro (se replica en todos los nodos)" required>
+    <input name="persona" placeholder="Persona (opcional)">
+    <input name="autor" placeholder="Autor" value="vigilante">
+    <button type="submit">Registrar</button>
+    <span class="estado" id="manualRes"></span>
+  </form>
+  <table>
+    <thead><tr><th>Rostros</th><th>Tipo</th><th>Captura</th><th>Fecha y hora</th><th>Camara</th><th>Servidor</th><th>#</th></tr></thead>
+    <tbody id="filas"></tbody>
+  </table>
+  <div class="vacio" id="vacio">Aun no hay registros. Cuando una camara reconozca a alguien aparecera aqui.</div>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="panel">
+    <div class="lienzo"><div class="marco" id="marco"><img id="grande" alt="captura"></div></div>
+    <div class="detalle" id="detalle"></div>
+  </div>
+</div>
+<script>
+var registros=[],ultimo=0,primeraCarga=true,camaras={};
+function h(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fecha(ms){var d=new Date(ms);function p(n){return(n<10?'0':'')+n}return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
+function img(n){return '/api/img/'+encodeURIComponent(n)}
+function personas(r){return (r.personas&&r.personas.length)?r.personas:[]}
+
+async function cargar(){
+  try{
+    var res=await fetch('/api/registros?desde='+ultimo);var d=await res.json();
+    var ok=!d.error;
+    document.getElementById('punto').className='punto'+(ok?' ok':'');
+    document.getElementById('conexion').textContent=ok?('leyendo del nodo '+d.nodo+' · '+d.aplicados+' comandos aplicados · hash '+d.hash):d.error;
+    if(d.items&&d.items.length){
+      d.items.forEach(function(r){r._nuevo=!primeraCarga;registros.push(r);ultimo=Math.max(ultimo,r.pos);if(r.camara&&!camaras[r.camara]){camaras[r.camara]=1;var o=document.createElement('option');o.value=o.textContent=r.camara;document.getElementById('camara').appendChild(o)}});
+      pintar();
+      if(d.items.length>=300){setTimeout(cargar,50);return}
+    }
+    primeraCarga=false;
+  }catch(e){document.getElementById('punto').className='punto';document.getElementById('conexion').textContent='sin conexion con el vigilante'}
+}
+
+function pintar(){
+  var q=document.getElementById('buscar').value.trim().toLowerCase(),cam=document.getElementById('camara').value;
+  var lista=registros.filter(function(r){
+    if(cam&&r.camara!==cam)return false;
+    if(!q)return true;
+    return personas(r).join(' ').toLowerCase().indexOf(q)>=0||String(r.texto||'').toLowerCase().indexOf(q)>=0;
+  }).slice().reverse().slice(0,400);
+  document.getElementById('cuenta').textContent=lista.length+' de '+registros.length+' registros';
+  document.getElementById('vacio').style.display=registros.length?'none':'block';
+  document.getElementById('filas').innerHTML=lista.map(function(r){
+    var caras=(r.rostros||[]).slice(0,4).map(function(n){return '<img loading="lazy" src="'+img(n)+'" alt="">'}).join('');
+    var tipo=r.op==='MANUAL'?('<span>'+h(personas(r).join(', ')||'Registro manual')+'</span><span class="desc">'+h(r.texto)+'</span>')
+      :personas(r).map(function(p){return '<span>'+h(p)+'</span>'}).join('');
+    var cap=r.img?'<div class="miniatura" onclick="abrir('+r.pos+')"><img loading="lazy" src="'+img(r.img)+'" alt="captura"></div>':'<span class="desc">—</span>';
+    var cls=r._nuevo?' class="nuevo"':'';r._nuevo=false;
+    return '<tr'+cls+'><td class="c-caras"><div class="caras">'+caras+'</div></td><td class="tipo">'+tipo+'</td><td class="c-img">'+cap+'</td>'
+      +'<td class="fecha">'+fecha(r.ts)+'</td><td><span class="chip">'+h(r.camara||(r.op==='MANUAL'?'manual':''))+'</span></td><td class="desc">'+h(r.servidor||r.autor||'')+'</td><td class="pos">'+r.pos+'</td></tr>';
+  }).join('');
+}
+
+function abrir(pos){
+  var r=registros.find(function(x){return x.pos===pos});if(!r)return;
+  var g=document.getElementById('grande');g.src=img(r.img);
+  var marco=document.getElementById('marco');marco.querySelectorAll('.caja').forEach(function(c){c.remove()});
+  (r.cajas||[]).forEach(function(c){var d=document.createElement('div');d.className='caja';
+    d.style.left=(100*c[0]/r.ancho)+'%';d.style.top=(100*c[1]/r.alto)+'%';d.style.width=(100*c[2]/r.ancho)+'%';d.style.height=(100*c[3]/r.alto)+'%';
+    d.innerHTML='<span>'+h(c[4]||'')+'</span>';marco.appendChild(d)});
+  var conf=(r.conf||[]).map(function(x){return Math.round(x*100)+'%'}).join(', ');
+  document.getElementById('detalle').innerHTML='<h2>'+h(personas(r).join(', '))+'</h2><div class="caras" style="margin-bottom:12px">'
+    +(r.rostros||[]).map(function(n){return '<img src="'+img(n)+'" alt="">'}).join('')+'</div><dl>'
+    +'<dt>Fecha y hora</dt><dd>'+fecha(r.ts)+'</dd><dt>Camara</dt><dd>'+h(r.camara)+'</dd><dt>Servidor</dt><dd>'+h(r.servidor)+'</dd>'
+    +'<dt>Confianza</dt><dd>'+h(conf)+'</dd><dt>Posicion</dt><dd>#'+r.pos+' en el registro replicado</dd><dt>ID</dt><dd class="hash" style="word-break:break-all">'+h(r.rid)+'</dd></dl>'
+    +'<p><button class="sec" onclick="cerrar()">Cerrar</button></p>';
+  document.getElementById('modal').classList.add('abierto');
+}
+function cerrar(){document.getElementById('modal').classList.remove('abierto')}
+document.getElementById('modal').addEventListener('click',function(e){if(e.target.id==='modal')cerrar()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrar()});
+
+async function cluster(){
+  try{
+    var d=await (await fetch('/api/cluster')).json();
+    var hashes={},vivos=0;
+    document.getElementById('cluster').innerHTML=d.nodos.map(function(n){
+      if(n.caido)return '<div class="nodo caido"><b>Nodo '+n.id+'</b> · '+h(n.lenguaje)+'<br>'+h(n.dir)+'<br><span style="color:var(--mal)">sin respuesta</span></div>';
+      vivos++;var k=n.aplicados+':'+n.hash;hashes[k]=(hashes[k]||0)+1;
+      return '<div class="nodo'+(n.rol==='LIDER'||n.rol==='PRIMARIO'?' lider':'')+'"><b>Nodo '+n.id+'</b> · '+h(n.lenguaje)+' · <span class="rol">'+h(n.rol)+'</span><br>'
+        +h(d.algoritmo)+' · termino '+n.termino+' · lider '+n.lider+'<br>aplicados '+n.aplicados+' · <span class="hash">'+h(n.hash)+'</span></div>';
+    }).join('');
+    var grupos=Object.keys(hashes).length;
+    document.getElementById('consenso').innerHTML=vivos?(grupos===1?'<span class="ok">Consenso verificado:</span> los '+vivos+' nodos activos tienen el mismo estado (mismo hash).'
+      :'<span class="mal">Nodos sincronizandose:</span> '+grupos+' estados distintos entre '+vivos+' nodos activos.'):'<span class="mal">Ningun nodo responde.</span>';
+  }catch(e){}
+}
+
+document.getElementById('buscar').addEventListener('input',pintar);
+document.getElementById('camara').addEventListener('change',pintar);
+document.getElementById('btnManual').addEventListener('click',function(){document.getElementById('manual').classList.toggle('abierto')});
+document.getElementById('manual').addEventListener('submit',async function(e){
+  e.preventDefault();var f=e.target,out=document.getElementById('manualRes');out.textContent='registrando...';
+  try{var r=await (await fetch('/api/manual',{method:'POST',body:JSON.stringify({texto:f.texto.value,persona:f.persona.value,autor:f.autor.value})})).json();
+    out.textContent=r.error?r.error:('registrado en la posicion #'+r.pos+' ('+r.ms+' ms)');if(!r.error){f.texto.value='';f.persona.value='';cargar()}}
+  catch(err){out.textContent='error de conexion'}
+});
+cargar();cluster();setInterval(cargar,1000);setInterval(cluster,3000);
+</script>
+</body>
+</html>

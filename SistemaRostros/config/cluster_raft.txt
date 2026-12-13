@@ -1,0 +1,7 @@
+# Cluster Raft del registro de detecciones (LP1 = Java, LP2 = Python)
+# id  host        puerto  lenguaje
+1     127.0.0.1   9001    java
+2     127.0.0.1   9002    java
+3     127.0.0.1   9003    java
+4     127.0.0.1   9004    python
+5     127.0.0.1   9005    python

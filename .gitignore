@@ -1,0 +1,13 @@
+# Compilación
+SistemaRostros/java/build/
+*.class
+
+# Python
+__pycache__/
+*.pyc
+
+# Herramientas locales
+.github/modernize/
+.vscode/
+.idea/
+*.log

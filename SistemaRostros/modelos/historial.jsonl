@@ -1,0 +1,1 @@
+{"version":1,"modo":"paralelo","trabajadores":["hilo-0","hilo-1","hilo-2","hilo-3","hilo-4","hilo-5","hilo-6","hilo-7"],"personas":40,"fotos":400,"muestras":2560,"rostros_detectados":355,"precision_validacion":0.95,"ms_extraccion":2389,"ms_entrenamiento":9996,"ms_total":13791,"epocas":20,"fecha":"12/12/2026 22:26:32"}
