@@ -14,6 +14,7 @@ import rostros.comun.Json;
 import rostros.comun.Util;
 import rostros.vision.DetectorHaar;
 import rostros.vision.Imagen;
+import rostros.vision.Orientacion;
 import rostros.vision.Reconocedor;
 
 /**
@@ -24,6 +25,7 @@ import rostros.vision.Reconocedor;
  * Uso:
  *   java rostros.entrenamiento.AgregarPersona --nombre Ana --carpeta fotos/ana [--servidor 127.0.0.1:5000]
  *   java rostros.entrenamiento.AgregarPersona --nombre Ana --camara http://192.168.1.20:8080/video --fotos 20
+ *        [--rotar auto|90|180|270]   (si la imagen del celular llega acostada o de cabeza)
  */
 public class AgregarPersona {
     public static void main(String[] args) throws Exception {
@@ -45,17 +47,50 @@ public class AgregarPersona {
                 public void cuadro(byte[] jpeg) { ultimo.set(jpeg); }
             });
             Util.hilo("captura", l);
+            // Viola-Jones da falsos positivos debiles (texturas de pared, ropa...) con pocos "vecinos";
+            // una cara real se detecta en muchas ventanas superpuestas. Igual que en el servidor de testeo.
+            int minVecinos = Util.argInt(a, "min-vecinos", 4);
+            boolean recortar = a.containsKey("recortar"); // por defecto se envia el cuadro completo
+            Orientacion orientacion = new Orientacion(rec, Util.arg(a, "rotar", "0"), minVecinos, "camara");
             System.out.println("Mire a la camara; se tomaran " + n + " fotos con un solo rostro visible...");
-            long fin = System.currentTimeMillis() + 120000;
+            long fin = System.currentTimeMillis() + 120000, aviso = System.currentTimeMillis() + 8000;
             while (imgs.size() < n && System.currentTimeMillis() < fin) {
                 byte[] j = ultimo.getAndSet(null);
                 if (j == null) { Util.dormir(50); continue; }
-                BufferedImage b = Imagen.leer(j);
-                List<DetectorHaar.Rect> rs = rec.detectar(b);
-                if (rs.size() != 1) continue;
+                BufferedImage b;
+                List<DetectorHaar.Rect> rs = new ArrayList<DetectorHaar.Rect>();
+                try {
+                    BufferedImage original = Imagen.leer(j);
+                    b = orientacion.aplicar(original); // se guarda la foto ya enderezada
+                    for (DetectorHaar.Rect d : rec.detectar(b)) if (d.vecinos >= minVecinos) rs.add(d);
+                    int maxVecinos = 0;
+                    for (DetectorHaar.Rect d : rs) maxVecinos = Math.max(maxVecinos, d.vecinos);
+                    orientacion.revisar(original, maxVecinos); // solo hace algo con --rotar auto
+                } catch (Exception e) {
+                    continue; // cuadro danado: se descarta y se espera el siguiente
+                }
+                if (rs.size() != 1) {
+                    if (System.currentTimeMillis() > aviso) {
+                        System.out.println("  (no se ve un rostro claro: mire de frente, con luz. Si la imagen de la camara"
+                                + " llega girada, agregue --rotar auto o --rotar 90/180/270)");
+                        aviso = System.currentTimeMillis() + 8000;
+                    }
+                    continue;
+                }
                 DetectorHaar.Rect r = rs.get(0);
-                int m = r.w / 3;
-                imgs.add(Util.b64(Imagen.jpeg(Imagen.recorteColor(b, r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m), 0.9f)));
+                // La cara debe ocupar al menos el 20% del cuadro: es el mismo minimo que usa el
+                // servidor de entrenamiento al buscar el rostro, y descarta detecciones lejanas o falsas.
+                if (r.w < 0.2 * Math.min(b.getWidth(), b.getHeight())) continue;
+                BufferedImage foto;
+                if (recortar) {
+                    int m = r.w / 3;
+                    foto = Imagen.recorteColor(b, r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m);
+                } else {
+                    // Cuadro completo: el servidor de entrenamiento localiza el rostro por su cuenta,
+                    // y la foto guardada permite revisar a simple vista que la persona si estaba ahi.
+                    foto = Imagen.limitar(b, 800);
+                }
+                imgs.add(Util.b64(Imagen.jpeg(foto, 0.9f)));
                 System.out.println("  foto " + imgs.size() + "/" + n);
                 Util.dormir(300);
             }

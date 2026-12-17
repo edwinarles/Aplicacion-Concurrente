@@ -2,6 +2,7 @@ package rostros.vision;
 
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -128,6 +129,23 @@ public final class Imagen {
     }
 
     /** Escala para que el lado mayor sea como maximo 'max' pixeles. */
+    /** Gira la imagen 0, 90, 180 o 270 grados en sentido horario (otros valores se redondean a 90). */
+    public static BufferedImage rotar(BufferedImage b, int grados) {
+        int g = ((Math.round(grados / 90f) * 90) % 360 + 360) % 360;
+        if (g == 0) return b;
+        int w = b.getWidth(), h = b.getHeight();
+        BufferedImage r = new BufferedImage(g == 180 ? w : h, g == 180 ? h : w, BufferedImage.TYPE_INT_RGB);
+        AffineTransform t = new AffineTransform();
+        if (g == 90) t.translate(h, 0);
+        else if (g == 180) t.translate(w, h);
+        else t.translate(0, w);
+        t.rotate(Math.toRadians(g));
+        Graphics2D g2 = r.createGraphics();
+        g2.drawImage(b, t, null);
+        g2.dispose();
+        return r;
+    }
+
     public static BufferedImage limitar(BufferedImage b, int max) {
         int m = Math.max(b.getWidth(), b.getHeight());
         if (m <= max) return b;

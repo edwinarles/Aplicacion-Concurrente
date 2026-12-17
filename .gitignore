@@ -11,3 +11,22 @@ __pycache__/
 .vscode/
 .idea/
 *.log
+
+# Android (salida de compilar_apk; la firma se genera sola si falta)
+SistemaRostros/android/build/
+*.keystore
+*.apk
+
+# Documentos: el repositorio guarda solo el codigo
+*.pdf
+SistemaRostros/entrega/
+SistemaRostros/informe/
+
+# Modelos entrenados: solo se versionan los que se agregan a mano (git add -f)
+SistemaRostros/modelos/modelo_v*.bin
+
+# Datos generados al ejecutar el sistema
+SistemaRostros/capturas/
+SistemaRostros/datos/cache-modelo/
+SistemaRostros/datos/nodos/
+SistemaRostros/logs/

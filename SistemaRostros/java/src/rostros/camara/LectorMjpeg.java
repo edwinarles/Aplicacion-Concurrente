@@ -2,6 +2,7 @@ package rostros.camara;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -93,34 +94,86 @@ public class LectorMjpeg implements Runnable {
         }
     }
 
-    /** Extrae cada JPEG del flujo buscando los marcadores SOI (FFD8) y EOI (FFD9). */
+    private static final int MAX_CUADRO = 20 * 1024 * 1024;
+
+    /**
+     * Extrae cada JPEG del flujo: busca el SOI (FFD8) y luego recorre los segmentos del JPEG.
+     * No basta con cortar en el primer FFD9: las camaras de celular meten en el segmento EXIF
+     * una miniatura que tiene su propio FFD8...FFD9, y cortar ahi da un JPEG con dos SOI.
+     */
     private void flujo(InputStream in) throws IOException {
         ByteArrayOutputStream actual = new ByteArrayOutputStream(1 << 17);
-        boolean dentro = false;
         int previo = -1, b;
         while (activo && (b = in.read()) >= 0) {
-            if (!dentro) {
-                if (previo == 0xFF && b == 0xD8) {
-                    dentro = true;
-                    actual.reset();
-                    actual.write(0xFF);
-                    actual.write(0xD8);
-                    previo = -1;
-                    continue;
-                }
-            } else {
-                actual.write(b);
-                if (previo == 0xFF && b == 0xD9) {
-                    dentro = false;
+            if (previo == 0xFF && b == 0xD8) {
+                if (leerJpeg(in, actual)) {
                     cuadros++;
                     receptor.cuadro(actual.toByteArray());
-                    previo = -1;
-                    continue;
                 }
-                if (actual.size() > 20 * 1024 * 1024) { dentro = false; actual.reset(); }
+                previo = -1;
+                continue;
             }
             previo = b;
         }
+    }
+
+    /**
+     * Copia un JPEG (con el SOI ya leido) hasta su EOI. Los segmentos con longitud se copian
+     * enteros sin mirar su contenido (asi la miniatura EXIF no confunde), y en los datos
+     * comprimidos se ignoran FF00 y los RSTn. Devuelve false si el cuadro llega roto.
+     */
+    private boolean leerJpeg(InputStream in, ByteArrayOutputStream out) throws IOException {
+        out.reset();
+        out.write(0xFF);
+        out.write(0xD8);
+        int pendiente = -1; // marcador ya leido al terminar los datos comprimidos
+        while (activo) {
+            int m = pendiente;
+            pendiente = -1;
+            if (m < 0) {
+                if (leerByte(in) != 0xFF) return false;
+                m = leerByte(in);
+            }
+            while (m == 0xFF) m = leerByte(in); // bytes de relleno
+            if (m == 0xD8) { // el cuadro anterior llego cortado: empieza uno nuevo aqui
+                out.reset();
+                out.write(0xFF);
+                out.write(0xD8);
+                continue;
+            }
+            out.write(0xFF);
+            out.write(m);
+            if (m == 0xD9) return true;
+            if (m == 0x00) return false;
+            if (m == 0x01 || (m >= 0xD0 && m <= 0xD7)) continue; // marcadores sin longitud
+            int hi = leerByte(in), lo = leerByte(in);
+            int largo = (hi << 8) | lo;
+            if (largo < 2) return false;
+            out.write(hi);
+            out.write(lo);
+            for (int i = 2; i < largo; i++) out.write(leerByte(in));
+            if (m == 0xDA) { // SOS: datos comprimidos hasta el siguiente marcador real
+                while (true) {
+                    int c = leerByte(in);
+                    if (c != 0xFF) { out.write(c); }
+                    else {
+                        int n = leerByte(in);
+                        while (n == 0xFF) n = leerByte(in);
+                        if (n == 0x00 || (n >= 0xD0 && n <= 0xD7)) { out.write(0xFF); out.write(n); }
+                        else { pendiente = n; break; }
+                    }
+                    if (out.size() > MAX_CUADRO) return false;
+                }
+            }
+            if (out.size() > MAX_CUADRO) return false;
+        }
+        return false;
+    }
+
+    private static int leerByte(InputStream in) throws IOException {
+        int b = in.read();
+        if (b < 0) throw new EOFException("la camara cerro el flujo");
+        return b;
     }
 
     private static String linea(InputStream in) throws IOException {

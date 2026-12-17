@@ -96,8 +96,13 @@ public class Reconocedor {
             Imagen.Gris g = Imagen.gris(Imagen.limitar(b, maxLadoDeteccion));
             double e2 = b.getWidth() / (double) g.w;
             List<DetectorHaar.Rect> rs = detector.detectar(g, Math.max(24, (int) (Math.min(g.w, g.h) * 0.2)), Math.min(g.w, g.h));
+            // La mas grande entre las detecciones confiables (>= 4 vecinos); si no hay ninguna
+            // confiable, la mas grande de todas (asi siguen funcionando las fotos ya recortadas).
             DetectorHaar.Rect mejor = null;
-            for (DetectorHaar.Rect r : rs) if (mejor == null || r.w > mejor.w) mejor = r;
+            for (DetectorHaar.Rect r : rs) {
+                boolean conf = r.vecinos >= 4, mejorConf = mejor != null && mejor.vecinos >= 4;
+                if (mejor == null || (conf && !mejorConf) || (conf == mejorConf && r.w > mejor.w)) mejor = r;
+            }
             if (mejor != null) {
                 double f = e2 * esc;
                 return new double[]{mejor.x * f, mejor.y * f, mejor.w * f, mejor.h * f};

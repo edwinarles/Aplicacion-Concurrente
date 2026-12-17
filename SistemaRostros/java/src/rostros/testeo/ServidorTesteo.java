@@ -23,6 +23,7 @@ import rostros.consenso.ClienteConsenso;
 import rostros.consenso.Cluster;
 import rostros.vision.Imagen;
 import rostros.vision.Modelo;
+import rostros.vision.Orientacion;
 import rostros.vision.Reconocedor;
 
 /**
@@ -40,6 +41,8 @@ import rostros.vision.Reconocedor;
  * Uso: java rostros.testeo.ServidorTesteo --nombre testeo1 --entrenamiento 127.0.0.1:5000
  *        --cluster config/cluster_raft.txt [--algoritmo raft]
  *        --camara cam1=http://127.0.0.1:8101/video --camara cam2=... [--puerto 8090]
+ *      Giro por camara (si la imagen llega acostada o de cabeza): --camara cel@auto=http://...
+ *      o un giro fijo en sentido horario: --camara cel@90=http://...  (0, 90, 180, 270)
  */
 public class ServidorTesteo {
     String nombre = "testeo1", entrenamiento = "127.0.0.1:5000";
@@ -56,6 +59,7 @@ public class ServidorTesteo {
 
     class CamaraTesteo implements Runnable {
         final String id, url;
+        Orientacion orientacion;
         final AtomicReference<byte[]> ultimo = new AtomicReference<byte[]>();
         volatile byte[] anotado;
         volatile long secuencia;
@@ -88,13 +92,16 @@ public class ServidorTesteo {
                     cpu.acquire();
                     long t0 = System.currentTimeMillis();
                     BufferedImage img;
-                    List<Reconocedor.Deteccion> ds;
-                    try {
-                        img = Imagen.leer(j);
-                        ds = rec.modelo() == null ? new ArrayList<Reconocedor.Deteccion>() : rec.procesar(img);
-                    } finally { cpu.release(); }
                     List<Reconocedor.Deteccion> validas = new ArrayList<Reconocedor.Deteccion>();
-                    for (Reconocedor.Deteccion d : ds) if (d.vecinos >= minVecinos) validas.add(d);
+                    try {
+                        BufferedImage original = Imagen.leer(j);
+                        img = orientacion.aplicar(original);
+                        List<Reconocedor.Deteccion> ds = rec.modelo() == null ? new ArrayList<Reconocedor.Deteccion>() : rec.procesar(img);
+                        for (Reconocedor.Deteccion d : ds) if (d.vecinos >= minVecinos) validas.add(d);
+                        int maxVecinos = 0;
+                        for (Reconocedor.Deteccion d : validas) maxVecinos = Math.max(maxVecinos, d.vecinos);
+                        orientacion.revisar(original, maxVecinos); // solo hace algo en modo auto
+                    } finally { cpu.release(); }
                     BufferedImage an = Reconocedor.anotar(img, validas);
                     anotado = Imagen.jpeg(an, 0.75f);
                     synchronized (aviso) { secuencia++; aviso.notifyAll(); }
@@ -264,7 +271,12 @@ public class ServidorTesteo {
         if (cams.isEmpty()) cams = Arrays.asList("cam1=http://127.0.0.1:8101/video", "cam2=http://127.0.0.1:8102/video", "cam3=http://127.0.0.1:8103/video");
         for (String c : cams) {
             int eq = c.indexOf('=');
-            s.camaras.add(s.new CamaraTesteo(c.substring(0, eq), c.substring(eq + 1)));
+            String id = c.substring(0, eq), giro = "0";
+            int arroba = id.indexOf('@');
+            if (arroba >= 0) { giro = id.substring(arroba + 1); id = id.substring(0, arroba); }
+            CamaraTesteo cam = s.new CamaraTesteo(id, c.substring(eq + 1));
+            cam.orientacion = new Orientacion(s.rec, giro, s.minVecinos, id);
+            s.camaras.add(cam);
         }
         s.actualizarModelo();
         Util.hilo("modelo", new Runnable() {
@@ -273,7 +285,7 @@ public class ServidorTesteo {
         for (CamaraTesteo c : s.camaras) {
             Util.hilo("lector-" + c.id, c.lector);
             Util.hilo("proceso-" + c.id, c);
-            Util.log("[testeo] camara %s -> %s", c.id, c.url);
+            Util.log("[testeo] camara %s -> %s (giro: %s)", c.id, c.url, c.orientacion.modo());
         }
         s.monitor();
         Util.log("[testeo] monitor web en http://<ip>:%d", s.puerto);

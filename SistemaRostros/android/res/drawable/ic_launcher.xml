@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono: marco amarillo de deteccion sobre fondo oscuro (como en el vigilante web) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#0F1115"
+        android:pathData="M10,2h28a8,8 0 0 1 8,8v28a8,8 0 0 1 -8,8h-28a8,8 0 0 1 -8,-8v-28a8,8 0 0 1 8,-8z" />
+    <!-- cabeza y hombros -->
+    <path android:fillColor="#9AA1B0"
+        android:pathData="M24,13a7,7 0 1 1 0,14a7,7 0 1 1 0,-14z" />
+    <path android:fillColor="#9AA1B0"
+        android:pathData="M12,40c0,-7 5.5,-11 12,-11s12,4 12,11z" />
+    <!-- esquinas del recuadro de deteccion -->
+    <path android:strokeColor="#FFBE00" android:strokeWidth="3" android:fillColor="#00000000"
+        android:pathData="M9,16v-7h7 M32,9h7v7 M39,32v7h-7 M16,39h-7v-7" />
+</vector>

@@ -161,15 +161,19 @@ public class ServidorEntrenamiento {
         List<float[]> vx = new ArrayList<float[]>();
         List<Integer> vy = new ArrayList<Integer>();
         for (Map<String, Object> r : extr) {
-            int dr = Json.i(r, "d");
-            if (dr == 0) continue;
-            d = dr;
-            if (suma == null) { suma = new double[d]; suma2 = new double[d]; }
-            float[] s1 = Modelo.deBytes(Util.deB64(Json.s(r, "suma"))), s2 = Modelo.deBytes(Util.deB64(Json.s(r, "suma2")));
-            for (int i = 0; i < d; i++) { suma[i] += s1[i]; suma2[i] += s2[i]; }
-            n += Json.l(r, "n");
+            // Una particion puede quedar solo con fotos de validacion (p.ej. con 20 hilos, las fotos 4 y 9
+            // de cada persona caen siempre en los mismos trabajadores): no aporta muestras de
+            // entrenamiento (d = 0), pero sus fotos y sus muestras de validacion si cuentan.
             detectados += Json.i(r, "detectados");
             totalFotos += Json.i(r, "fotos");
+            int dr = Json.i(r, "d");
+            if (dr > 0) {
+                d = dr;
+                if (suma == null) { suma = new double[d]; suma2 = new double[d]; }
+                float[] s1 = Modelo.deBytes(Util.deB64(Json.s(r, "suma"))), s2 = Modelo.deBytes(Util.deB64(Json.s(r, "suma2")));
+                for (int i = 0; i < d; i++) { suma[i] += s1[i]; suma2[i] += s2[i]; }
+                n += Json.l(r, "n");
+            }
             for (Object o : Json.lista(r, "val")) {
                 Map<String, Object> v = Json.mapa(o);
                 vx.add(Modelo.deBytes(Util.deB64(Json.s(v, "x"))));

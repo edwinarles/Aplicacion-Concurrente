@@ -51,6 +51,9 @@ SistemaRostros/
 ├── modelos/            haarcascade_frontalface_default.xml + modelos entrenados (modelo_vN.bin)
 ├── datos/dataset/      una carpeta por persona con sus fotos  (datos/prueba: fotos no usadas en el entrenamiento)
 ├── scripts/            .bat (Windows) y .sh (Linux/macOS)
+├── android/            app Android del vigilante (Java + Android SDK, sin Gradle)
+├── informe/            fuentes Typst del informe y la presentación (en inglés) + gráficos
+├── entrega/            Informe.pdf, Presentacion.pdf y VigilanteRostros.apk
 └── docs/ARQUITECTURA.md
 ```
 
@@ -115,6 +118,7 @@ scripts\trabajador.bat 192.168.1.10:5000 pc2         (en cada PC trabajador)
   scripts\agregar_persona.bat Ana --carpeta fotos\ana
   scripts\agregar_persona.bat Ana --camara http://192.168.1.20:8080/video    (toma 20 fotos de la cámara)
   ```
+  Con `--camara` solo se toman cuadros donde hay **un único rostro confiable** que ocupa al menos el 20 % de la imagen, y se guarda el **cuadro completo** (el servidor de entrenamiento localiza el rostro por su cuenta y así se puede revisar cada foto a simple vista; `--recortar` guarda solo el recorte de la cara). Si la imagen del celular llega girada, el detector no ve la cara: en *IP Webcam* use **Orientación = vertical** (`portrait`).
   El servidor reentrena y los servidores de testeo cargan el modelo nuevo **en caliente** (revisan cada 15 s).
 
 Resultados medidos con 40 personas (2 fotos de validación por persona, nunca vistas en el entrenamiento):
@@ -135,6 +139,8 @@ scripts\testeo.bat --nombre testeo1 --entrenamiento 192.168.1.10:5000 ^
    --camara cam2=http://192.168.1.22:8080/video ^
    --camara cam3=http://192.168.1.23:8080/video
 ```
+
+El detector solo encuentra caras **derechas**. Si la imagen de una cámara llega acostada o de cabeza (pasa con los celulares según cómo se sostengan), agregue el giro al nombre de la cámara: `--camara cel@auto=http://...` prueba 0°, 90°, 180° y 270° cuando no ve ningún rostro y se queda con el giro donde aparece uno; `cel@90=`, `cel@180=` o `cel@270=` fijan el giro (sentido horario). `agregar_persona` acepta lo mismo con `--rotar auto`.
 
 Para usar **videos verticales de un minuto aproximadamente**, conviértalos una vez a MJPEG con cualquier conversor, por ejemplo con ffmpeg:
 `ffmpeg -i video1.mp4 -vf fps=10,scale=480:-2 -q:v 5 -f mjpeg videos/v1.mjpeg`. Luego emítalos como cámaras IP:
@@ -197,7 +203,30 @@ scripts\benchmark.bat --cargas 1000,10000,100000,1000000 --limite-min 10
 
    Una distribución posible: SO1 = Windows con nodos 1-3 (Java) más el entrenamiento; SO2 = Linux con nodos 4-5 (Python), un trabajador de entrenamiento y el vigilante.
 
-## 9. Mapeo de requisitos del enunciado
+## 9. App Android (vigilante en el celular)
+
+`entrega/VigilanteRostros.apk` (21 KB, Android 5.0 o superior) muestra el cliente vigilante en el celular.
+
+1. Copie el APK al celular e instálelo (Android pedirá permitir «instalar apps de origen desconocido»).
+2. En la PC corra el sistema (`scripts\iniciar_todo.bat`) o al menos el vigilante (`scripts\vigilante.bat`) y abra el puerto 8080 en el firewall.
+3. Conecte el celular a la **misma red WiFi** que la PC, abra la app y escriba la IP de la PC (`ipconfig`), por ejemplo `192.168.1.10:8080`, o pulse **«Buscar en la red WiFi»**: la app prueba cada IP de la subred con un socket y lista los vigilantes que encuentra.
+4. La app recuerda el servidor y se reconecta sola. El botón Atrás vuelve a la pantalla de conexión.
+
+Para recompilarla solo se necesita el Android SDK (build-tools y una plataforma) y el JDK, sin Gradle ni Android Studio: `scripts\compilar_apk.bat` (usa `ANDROID_HOME` o `%LOCALAPPDATA%\Android\Sdk`). En el emulador de Android Studio la PC es `10.0.2.2:8080`.
+
+## 10. Informe y presentación
+
+`entrega/Informe.pdf` y `entrega/Presentacion.pdf` (en inglés) se generan con [Typst](https://typst.app) desde `informe/`:
+
+```bat
+python informe\graficos.py        (gráficos a partir de resultados/benchmark.csv; requiere matplotlib)
+typst compile --root . informe/informe.typ entrega/Informe.pdf
+typst compile --root . informe/presentacion.typ entrega/Presentacion.pdf
+```
+
+Los nombres de los integrantes se editan al inicio de `informe/informe.typ` y `informe/presentacion.typ`.
+
+## 11. Mapeo de requisitos del enunciado
 
 | Requisito | Dónde se cumple |
 |---|---|
@@ -209,7 +238,7 @@ scripts\benchmark.bat --cargas 1000,10000,100000,1000000 --limite-min 10
 | *n* personas | 40 (AT&T) más las que agregue el grupo |
 | Cámara enésima: identifica, guarda imagen en archivo y registra | `ServidorTesteo` → `capturas/<cam>/*.jpg` + registro replicado |
 | Escalabilidad con *c* cámaras (mínimo 3) | Un hilo por cámara, se procesa el último cuadro, semáforo de CPU y varios servidores de testeo |
-| Vigilante web y móvil (foto, fecha, hora, cámara) | `vigilante/` (diseño adaptable a celular) |
+| Vigilante web y móvil (foto, fecha, hora, cámara) | `vigilante/` (diseño adaptable a celular) y app Android `entrega/VigilanteRostros.apk` |
 | Si un nodo falla, los demás siguen | Elección de líder (Raft/Paxos), cambio de vista (PBFT), DAG con 2f+1 (Narwhal), failover del cliente |
 | Comparación con métricas y cargas 10³ a 10⁶ con corte a los 10 min | `benchmark/` |
 | LP1 y LP2 en el mismo clúster | Java y Python, mismo protocolo y mismo hash |
